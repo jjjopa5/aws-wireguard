@@ -21,6 +21,10 @@
 
 - Основной split-профиль Mac — `/etc/wireguard/virginia.conf`, endpoint `23.23.214.1:51820`,
   адреса `10.9.0.0/24` и `fd00:9::/64`. Автостарт — `com.wireguard.virginia`.
+- Второй сервер Virginia для ручного full-туннеля Mac — `virginia/full.tf` в том же US state,
+  endpoint `100.25.78.161:51820`, профиль `/etc/wireguard/va-full.conf`, внутренние сети
+  `10.77.0.0/24` и `fd00:77::/64`. Команда `sudo /usr/local/bin/va-vpn up|down`
+  переключает Mac между full и основным split. Автостарт принадлежит основному split.
 - Сохраняй `vpn-routes-virginia.txt` в корне ветки `main`. В 12:00 и 23:00 LaunchDaemon
   `com.vpn.update-routes-virginia` читает raw-файл и обновляет системный AllowedIPs.
   До публикации списка применяется установленная копия. Скрипты и plist — в `virginia/macos/`.
@@ -28,6 +32,8 @@
 - Сохраняй `vpn-routes.txt`, старый скрипт Mac, профиль Франкфурта и его plist.
   Старые задания `com.wireguard.wg0` и `com.vpn.update-routes` должны оставаться отключёнными
   при основном US-профиле. PayPal использует отдельный full-профиль через Франкфурт.
+- Телефон владельца подключается отдельным full-tunnel-пиром Virginia. Адреса пира —
+  `10.9.0.3/32` и `fd00:9::3/128`. Приватный профиль и QR-код хранятся локально вне репозитория.
 - Split-туннель обслуживает IPv4 и IPv6. Если сервис использует AAAA, проверь, что нужный IPv6-префикс
   входит в AllowedIPs. Для выхода из `fd00:8::/64` в заметке Claude описан MASQUERADE на `ens5`
   в PostUp/PostDown. При восстановлении сверь внешний интерфейс с таблицей маршрутизации сервера.

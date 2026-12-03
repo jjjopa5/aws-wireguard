@@ -1,0 +1,83 @@
+#!/usr/bin/python3 -I
+"""Switch between the manual Virginia full tunnel and the normal split profile."""
+import fcntl
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+
+QUICK = "/opt/homebrew/bin/wg-quick"
+WG = "/opt/homebrew/bin/wg"
+FULL = "va-full"
+SPLIT = "virginia"
+CONFIG = Path("/etc/wireguard")
+RUN = Path("/var/run/wireguard")
+
+
+def interface(profile):
+    path = RUN / (profile + ".name")
+    if path.exists():
+        name = path.read_text().strip()
+        if name in subprocess.check_output([WG, "show", "interfaces"], text=True).split():
+            return name
+    return None
+
+
+def start(profile):
+    subprocess.run([QUICK, "up", str(CONFIG / (profile + ".conf"))], check=True)
+
+
+def stop(profile):
+    name = interface(profile)
+    if name:
+        subprocess.run([QUICK, "down", str(CONFIG / (profile + ".conf"))], check=True)
+        for _ in range(50):
+            if subprocess.run(["/sbin/ifconfig", name], capture_output=True).returncode:
+                return
+            time.sleep(0.1)
+        raise RuntimeError(f"Interface {name} is still present after stopping {profile}")
+
+
+def switch(mode):
+    if interface("paypal") or interface("wg0"):
+        raise RuntimeError("Сначала отключи активный профиль Франкфурта.")
+    if mode == "down":
+        stop(FULL)
+        if not interface(SPLIT):
+            start(SPLIT)
+        return
+    if interface(FULL):
+        return
+    # Validate the full config before interrupting the split tunnel.
+    subprocess.run([QUICK, "strip", str(CONFIG / (FULL + ".conf"))],
+                   stdout=subprocess.DEVNULL, check=True)
+    was_split = interface(SPLIT)
+    try:
+        stop(SPLIT)
+        start(FULL)
+        name = interface(FULL)
+        if not name:
+            raise RuntimeError("WireGuard interface did not start")
+        for _ in range(15):
+            peers = subprocess.check_output([WG, "show", name, "latest-handshakes"], text=True)
+            if any(int(line.split()[1]) > 0 for line in peers.splitlines()):
+                return
+            time.sleep(1)
+        raise RuntimeError("No WireGuard handshake within 15 seconds")
+    except (Exception, KeyboardInterrupt):
+        stop(FULL)
+        if was_split and not interface(SPLIT):
+            start(SPLIT)
+        raise
+
+
+if __name__ == "__main__":
+    if os.geteuid() != 0 or sys.argv[1:] not in (["up"], ["down"]):
+        sys.exit("Usage: sudo /usr/local/bin/va-vpn up|down")
+    os.environ["PATH"] = "/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+    os.umask(0o077)
+    # Serialize with the installed 12:00 / 23:00 split-route updater.
+    with (CONFIG / ".virginia-routes.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        switch(sys.argv[1])

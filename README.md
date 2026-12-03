@@ -1,11 +1,12 @@
 # aws-wireguard
 
-Два независимых split-туннеля WireGuard в аккаунте AWS `347288885877`. Клиенты подключаются по UDP/IPv4.
+Два split-туннеля и отдельный full-туннель WireGuard в аккаунте AWS `347288885877`. Клиенты подключаются по UDP/IPv4.
 
 | Регион | Endpoint | Адреса внутри туннеля | Маршруты Mac |
 |---|---|---|---|
 | Франкфурт, `eu-central-1` | `63.188.144.22:51820` | `10.8.0.0/24`, `fd00:8::/64` | `vpn-routes.txt` |
 | Virginia, `us-east-1` | `23.23.214.1:51820` | `10.9.0.0/24`, `fd00:9::/64` | `vpn-routes-virginia.txt` |
+| Virginia full, `us-east-1` | `100.25.78.161:51820` | `10.77.0.0/24`, `fd00:77::/64` | `0.0.0.0/0, ::/0`, ручной запуск |
 
 Исходящий IPv4 идёт через Internet Gateway, IPv6 — через egress-only Internet Gateway.
 
@@ -65,6 +66,47 @@ sudo launchctl kickstart system/com.vpn.update-routes-virginia
 
 Прежние задания `com.wireguard.wg0` и `com.vpn.update-routes` отключаются при установке.
 Файлы plist, `wg0.conf` и `~/update-vpn-routes.sh` остаются на диске.
+
+### Второй сервер Virginia для полного туннеля Mac
+
+С 27 ноября 2026 года `virginia/full.tf` управляет отдельным EC2 и Elastic IP в существующей
+подсети Virginia и в её Terraform state. Адрес подключения для IPv4 и IPv6 — `100.25.78.161:51820` по UDP/IPv4.
+В профиле `/etc/wireguard/va-full.conf` у Mac адреса `10.77.0.2/32` и `fd00:77::2/128`,
+маршруты `0.0.0.0/0, ::/0` и DNS `1.1.1.1`. У нового профиля собственная пара ключей.
+
+```bash
+sudo /usr/local/bin/va-vpn up     # Переключить Mac со split на full
+curl -4 https://checkip.amazonaws.com    # Ожидается 100.25.78.161
+curl -6 https://api64.ipify.org          # Глобальный IPv6 нового EC2
+sudo /usr/local/bin/va-vpn down   # Вернуть обычный split Virginia
+```
+
+Команда берёт ту же блокировку, что и плановый обновлятор split-маршрутов. Пока включён
+full, обновлятор может подготовить конфиг split для следующего включения. При загрузке Mac
+стартует обычный `virginia`. Исходник ручной команды — `virginia/macos/va-vpn`.
+
+Для восстановления сервера подключись по SSH как `ubuntu` с ключом `~/.ssh/personal`.
+Восстанови каталог `/etc/wireguard` из своей защищённой копии либо передай
+скрипту `virginia/setup-server.sh` публичный ключ Mac, порт `51820` и режим `full`
+на новом EC2 от root. При создании новой серверной пары обнови `PublicKey` пира на Mac.
+Приватная копия профиля Mac лежит в `~/.config/wireguard/virginia-full/va-full.conf`.
+Для переустановки ручной команды и профиля на Mac из корня репозитория:
+
+```bash
+sudo install -o root -g wheel -m 755 virginia/macos/va-vpn /usr/local/bin/va-vpn
+sudo install -o root -g wheel -m 600 ~/.config/wireguard/virginia-full/va-full.conf /etc/wireguard/va-full.conf
+```
+
+### Virginia на телефоне
+
+На сервере добавлен отдельный пир телефона с адресами `10.9.0.3/32` и `fd00:9::3/128`.
+Клиентский профиль использует `AllowedIPs = 0.0.0.0/0, ::/0`, чтобы весь IPv4- и IPv6-трафик
+шёл через Virginia. DNS задан в клиентском профиле. На сервере AllowedIPs этого пира
+содержит только два его адреса внутри туннеля.
+
+На Mac приватный профиль и QR-код лежат в `~/.config/wireguard/virginia/` с режимом
+`0600`. В приложении WireGuard импортируй профиль из файла или отсканируй QR-код.
+После включения проверь внешний IPv4 с телефона. Ожидаемый адрес — `23.23.214.1`.
 
 ### Восстановление Virginia
 

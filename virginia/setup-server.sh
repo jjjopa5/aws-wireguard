@@ -1,10 +1,15 @@
 #!/usr/bin/env bash
-# Run as root on the Virginia host, passing the Mac peer's public key.
+# Run on the target server as root with the client public key, port and profile.
 set -euo pipefail
 umask 077
 peer=${1:?Pass the Mac public key}
 port=${2:-51820}
 [[ $peer =~ ^[A-Za-z0-9+/]{43}=$ && $port =~ ^[0-9]+$ ]] && ((port >= 1 && port <= 65535)) || exit 2
+case ${3:-split} in
+    split) v4=10.9.0; v6=fd00:9 ;;
+    full)  v4=10.77.0; v6=fd00:77 ;;
+    *) echo 'Expected split or full' >&2; exit 2 ;;
+esac
 install -d -m 700 /etc/wireguard
 cd /etc/wireguard
 if [[ ! -e wg0.conf ]]; then
@@ -15,11 +20,11 @@ if [[ ! -e wg0.conf ]]; then
     {
         echo '[Interface]'
         printf 'PrivateKey = '; wg genkey
-        echo 'Address = 10.9.0.1/24, fd00:9::1/64'
+        echo "Address = ${v4}.1/24, ${v6}::1/64"
         echo "ListenPort = $port"
         for fw in iptables ip6tables; do
-            subnet=10.9.0.0/24
-            [[ $fw == ip6tables ]] && subnet=fd00:9::/64
+            subnet=${v4}.0/24
+            [[ $fw == ip6tables ]] && subnet=${v6}::/64
             for action in PostUp PostDown; do
                 op=-A
                 [[ $action == PostDown ]] && op=-D
@@ -30,7 +35,7 @@ if [[ ! -e wg0.conf ]]; then
         done
         echo '[Peer]'
         echo "PublicKey = $peer"
-        echo 'AllowedIPs = 10.9.0.2/32, fd00:9::2/128'
+        echo "AllowedIPs = ${v4}.2/32, ${v6}::2/128"
     } > "$conf"
     ln "$conf" wg0.conf
 fi
