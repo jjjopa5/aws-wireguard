@@ -43,6 +43,13 @@
 172.66.0.243/32
 162.159.140.245/32
 
+# Google Antigravity (динамические IP Google — нужно периодически обновлять)
+# Резолвятся из cloudcode-pa.googleapis.com, aicode.googleapis.com, antigravity.google
+142.250.0.0/15
+172.217.0.0/16
+172.253.0.0/16
+216.58.192.0/19
+
 # mail.com: account creation page and sign-up form
 217.72.199.68/32
 74.208.232.226/32
