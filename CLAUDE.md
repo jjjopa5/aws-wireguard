@@ -17,6 +17,12 @@
   находятся в `/etc/wireguard`. При замене машины восстанови каталог и проверь второй SSH-ключ,
   добавленный вручную в `authorized_keys`. Подробности — в README.md. Конфиги с ключами храни вне Git.
 
+- Отдельный Франкфурт друга развёрнут из `friend-frankfurt/` в аккаунте `235245777870`,
+  профиль `friend-frankfurt`, endpoint `63.180.154.217:51820`. State — в его бакете
+  `wireguard-tfstate-235245777870-eu-central-1`, ключ `wireguard/frankfurt/terraform.tfstate`.
+  Профили full и split предназначены для одного устройства и включаются по очереди.
+  В split используется публичный список Франкфурта без адреса API Kubernetes-лабы.
+
 ## Маршруты и клиенты
 
 - Основной split-профиль Mac — `/etc/wireguard/virginia.conf`, endpoint `23.23.214.1:51820`,

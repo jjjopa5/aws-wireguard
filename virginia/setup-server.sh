@@ -8,7 +8,8 @@ port=${2:-51820}
 case ${3:-split} in
     split) v4=10.9.0; v6=fd00:9 ;;
     full)  v4=10.77.0; v6=fd00:77 ;;
-    *) echo 'Expected split or full' >&2; exit 2 ;;
+    friend-frankfurt) v4=10.78.0; v6=fd00:78 ;;
+    *) echo 'Expected split, full or friend-frankfurt' >&2; exit 2 ;;
 esac
 install -d -m 700 /etc/wireguard
 cd /etc/wireguard
