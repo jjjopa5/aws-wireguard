@@ -1,0 +1,159 @@
+#!/usr/bin/python3 -I
+"""Unified WireGuard profile switcher for Mac (Virginia split/full/reserve)."""
+import fcntl
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+
+QUICK = "/opt/homebrew/bin/wg-quick"
+WG = "/opt/homebrew/bin/wg"
+UPDATER = "/etc/wireguard/update-routes-virginia.py"
+CONFIG = Path("/etc/wireguard")
+RUN = Path("/var/run/wireguard")
+
+PROFILES = {
+    "split": "virginia",
+    "full": "virginia-full",
+    "reserve": "va-full",
+}
+ALL_KNOWN = ("virginia", "virginia-full", "va-full", "wg0", "paypal")
+
+USAGE = (
+    "Usage: wg-vpn <status|split|full|reserve|down|sync>\n"
+    "  status   show active WireGuard profile (sudo adds wg details)\n"
+    "  split    default Virginia split tunnel (23.23.214.1)\n"
+    "  full     Virginia full tunnel on primary server (23.23.214.1)\n"
+    "  reserve  Virginia full tunnel on reserve server (100.25.78.161)\n"
+    "  down     alias for 'split' (exit full/reserve back to default split)\n"
+    "  sync     refresh split AllowedIPs from GitHub now"
+)
+
+
+def active_interfaces():
+    if os.geteuid() != 0:
+        return None
+    return subprocess.check_output([WG, "show", "interfaces"], text=True).split()
+
+
+def interface(profile):
+    path = RUN / (profile + ".name")
+    if not path.exists():
+        return None
+    if os.geteuid() != 0:
+        return "(requires sudo for interface name)"
+    name = path.read_text().strip()
+    if name and name in active_interfaces():
+        return name
+    return None
+
+
+def show_status():
+    found = False
+    for profile in ALL_KNOWN:
+        path = RUN / (profile + ".name")
+        if not path.exists():
+            continue
+        found = True
+        if os.geteuid() == 0:
+            iface = interface(profile)
+            if iface:
+                print(f"Active profile: {profile} ({iface})")
+                subprocess.run([WG, "show", iface], check=False)
+            else:
+                print(f"Stale state file: {path}")
+        else:
+            print(f"Active profile: {profile} (run 'sudo wg-vpn status' for handshake/endpoint)")
+    if not found:
+        print("No active WireGuard profile.")
+
+
+def start(profile):
+    subprocess.run([QUICK, "up", str(CONFIG / (profile + ".conf"))], check=True)
+
+
+def stop(profile):
+    name = interface(profile)
+    if not name:
+        return
+    subprocess.run([QUICK, "down", str(CONFIG / (profile + ".conf"))], check=True)
+    for _ in range(50):
+        if subprocess.run(["/sbin/ifconfig", name], capture_output=True).returncode:
+            return
+        time.sleep(0.1)
+    raise RuntimeError(f"Interface {name} is still present after stopping {profile}")
+
+
+def wait_handshake(profile, timeout=15):
+    name = interface(profile)
+    if not name:
+        raise RuntimeError(f"WireGuard interface for {profile} did not start")
+    for _ in range(timeout):
+        peers = subprocess.check_output([WG, "show", name, "latest-handshakes"], text=True)
+        if any(int(line.split()[1]) > 0 for line in peers.splitlines()):
+            return name
+        time.sleep(1)
+    raise RuntimeError(f"No WireGuard handshake for {profile} within {timeout} seconds")
+
+
+def switch(target_key):
+    target = PROFILES[target_key]
+    conf = CONFIG / (target + ".conf")
+    if not conf.exists():
+        raise RuntimeError(f"Profile config not found: {conf}")
+
+    # Validate target config before touching any running tunnel.
+    subprocess.run([QUICK, "strip", str(conf)], stdout=subprocess.DEVNULL, check=True)
+
+    currently_active = [p for p in ALL_KNOWN if interface(p)]
+    if currently_active == [target]:
+        print(f"Already active: {target} ({interface(target)})")
+        return
+
+    try:
+        for p in currently_active:
+            if p != target:
+                stop(p)
+        if not interface(target):
+            start(target)
+        if target_key in ("full", "reserve"):
+            iface = wait_handshake(target)
+            print(f"Switched to {target_key} ({target} on {iface})")
+        else:
+            print(f"Switched to {target_key} ({target} on {interface(target)})")
+    except (Exception, KeyboardInterrupt):
+        stop(target)
+        fallback = PROFILES["split"]
+        if (CONFIG / (fallback + ".conf")).exists() and not interface(fallback):
+            start(fallback)
+        raise
+
+
+if __name__ == "__main__":
+    os.environ["PATH"] = "/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+    os.umask(0o077)
+
+    if len(sys.argv) != 2 or sys.argv[1] in ("-h", "--help"):
+        sys.exit(USAGE)
+
+    cmd = sys.argv[1]
+    if cmd == "status":
+        show_status()
+        sys.exit(0)
+
+    if os.geteuid() != 0:
+        sys.exit(f"Run with sudo: sudo wg-vpn {cmd}")
+
+    if cmd == "sync":
+        # Updater acquires .virginia-routes.lock itself.
+        os.execv("/usr/bin/python3", ["/usr/bin/python3", "-I", UPDATER])
+
+    if cmd == "down":
+        cmd = "split"
+    if cmd not in PROFILES:
+        sys.exit(USAGE)
+
+    with (CONFIG / ".virginia-routes.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        switch(cmd)

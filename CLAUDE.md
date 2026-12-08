@@ -20,18 +20,23 @@
 ## Маршруты и клиенты
 
 - Основной split-профиль Mac — `/etc/wireguard/virginia.conf`, endpoint `23.23.214.1:51820`,
-  адреса `10.9.0.0/24` и `fd00:9::/64`. Автостарт — `com.wireguard.virginia`.
-- Второй сервер Virginia для ручного full-туннеля Mac — `virginia/full.tf` в том же US state,
-  endpoint `100.25.78.161:51820`, профиль `/etc/wireguard/va-full.conf`, внутренние сети
-  `10.77.0.0/24` и `fd00:77::/64`. Команда `sudo /usr/local/bin/va-vpn up|down`
-  переключает Mac между full и основным split. Автостарт принадлежит основному split.
+  адреса `10.9.0.2/32` и `fd00:9::2/128`. Автостарт — `com.wireguard.virginia`.
+- Full-профиль Mac на **том же** основном сервере Virginia (`23.23.214.1:51820`) —
+  `/etc/wireguard/virginia-full.conf`, отдельный пир `10.9.0.4/32` и `fd00:9::4/128` (`DNS = 1.1.1.1`).
+  Сохраняет единый исходящий IPv4 `23.23.214.1` (в том числе для allowlist `k8s-lab`).
+- Резервный сервер Virginia — `virginia/full.tf` в том же US state, endpoint `100.25.78.161:51820`,
+  профиль `/etc/wireguard/va-full.conf`, внутренние сети `10.77.0.0/24` и `fd00:77::/64`.
+- Единый переключатель на Mac — `/usr/local/bin/wg-vpn <status|split|full|reserve|down|sync>`
+  (исходник `virginia/macos/wg-vpn`, работает из zsh и bash, не затрагивает корпоративный OpenVPN).
+  Автостарт принадлежит основному `split`.
 - Сохраняй `vpn-routes-virginia.txt` в корне ветки `main`. В 12:00 и 23:00 LaunchDaemon
   `com.vpn.update-routes-virginia` читает raw-файл и обновляет системный AllowedIPs.
   До публикации списка применяется установленная копия. Скрипты и plist — в `virginia/macos/`.
-  Генератор `virginia/mac-profile.py` подготавливает клиентский профиль перед установкой.
+  Генератор `virginia/mac-profile.py` подготавливает клиентские профили (`--mode split|full`).
 - Сохраняй `vpn-routes.txt`, старый скрипт Mac, профиль Франкфурта и его plist.
+  Франкфурт (`63.188.144.22`) остаётся запасным и обслуживает активных друзей.
   Старые задания `com.wireguard.wg0` и `com.vpn.update-routes` должны оставаться отключёнными
-  при основном US-профиле. PayPal использует отдельный full-профиль через Франкфурт.
+  при основном US-профиле. Профиль PayPal на Mac удалён.
 - Телефон владельца подключается отдельным full-tunnel-пиром Virginia. Адреса пира —
   `10.9.0.3/32` и `fd00:9::3/128`. Приватный профиль и QR-код хранятся локально вне репозитория.
 - Split-туннель обслуживает IPv4 и IPv6. Если сервис использует AAAA, проверь, что нужный IPv6-префикс
