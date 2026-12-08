@@ -26,17 +26,18 @@
   Сохраняет единый исходящий IPv4 `23.23.214.1` (в том числе для allowlist `k8s-lab`).
 - Резервный сервер Virginia — `virginia/full.tf` в том же US state, endpoint `100.25.78.161:51820`,
   профиль `/etc/wireguard/va-full.conf`, внутренние сети `10.77.0.0/24` и `fd00:77::/64`.
-- Единый переключатель на Mac — `/usr/local/bin/wg-vpn <status|split|full|reserve|down|sync>`
+- Единый переключатель на Mac — `/usr/local/bin/wg-vpn <status|split|full|reserve|eu|down|sync>`
   (исходник `virginia/macos/wg-vpn`, работает из zsh и bash, не затрагивает корпоративный OpenVPN).
-  Автостарт принадлежит основному `split`.
+  Автостарт принадлежит основному `split`. Лог `/var/log/wireguard-virginia.log` ротируется через
+  `/etc/newsyslog.d/wireguard-virginia.conf` (исходник `virginia/macos/newsyslog-wireguard-virginia.conf`).
 - Сохраняй `vpn-routes-virginia.txt` в корне ветки `main`. В 12:00 и 23:00 LaunchDaemon
   `com.vpn.update-routes-virginia` читает raw-файл и обновляет системный AllowedIPs.
   До публикации списка применяется установленная копия. Скрипты и plist — в `virginia/macos/`.
   Генератор `virginia/mac-profile.py` подготавливает клиентские профили (`--mode split|full`).
-- Сохраняй `vpn-routes.txt`, старый скрипт Mac, профиль Франкфурта и его plist.
-  Франкфурт (`63.188.144.22`) остаётся запасным и обслуживает активных друзей.
-  Старые задания `com.wireguard.wg0` и `com.vpn.update-routes` должны оставаться отключёнными
-  при основном US-профиле. Профиль PayPal на Mac удалён.
+- Франкфурт (`63.188.144.22`) остаётся запасным и обслуживает активных друзей; на Mac сохранён
+  только `/etc/wireguard/wg0.conf` для быстрого переключения через `sudo wg-vpn eu`.
+  Старые автозапуски Франкфурта (`com.wireguard.wg0`, `com.vpn.update-routes`, `~/update-vpn-routes.sh`)
+  и профиль PayPal удалены. `vpn-routes.txt` в корне `main` сохранён для совместимости.
 - Телефон владельца подключается отдельным full-tunnel-пиром Virginia. Адреса пира —
   `10.9.0.3/32` и `fd00:9::3/128`. Приватный профиль и QR-код хранятся локально вне репозитория.
 - Split-туннель обслуживает IPv4 и IPv6. Если сервис использует AAAA, проверь, что нужный IPv6-префикс

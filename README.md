@@ -81,9 +81,12 @@ sudo launchctl kickstart system/com.vpn.update-routes-virginia
 wg-vpn status           # показать активный профиль (с sudo — handshake и endpoint)
 sudo wg-vpn full        # переключить Mac на full через основной 23.23.214.1
 sudo wg-vpn reserve     # переключить Mac на резервный full 100.25.78.161
+sudo wg-vpn eu          # переключить Mac на запасной Франкфурт 63.188.144.22 (wg0)
 sudo wg-vpn split       # вернуть обычный split Virginia (или sudo wg-vpn down)
 sudo wg-vpn sync        # принудительно обновить split-маршруты из GitHub
 ```
+
+Ротация `/var/log/wireguard-virginia.log` настроена через системный `newsyslog` (`/etc/newsyslog.d/wireguard-virginia.conf`, исходник `virginia/macos/newsyslog-wireguard-virginia.conf`): ротация при 512 KB, хранятся 5 сжатых архивов `.0.bz2`–`.4.bz2`.
 
 Команда берёт ту же блокировку `.virginia-routes.lock`, что и плановый обновлятор split-маршрутов. При ошибке handshake в `full` или `reserve` автоматически откатывается на `split`. Пока включён `full` или `reserve`, плановый обновлятор спокойно обновляет `/etc/wireguard/virginia.conf` на диске для следующего переключения в `split`.
 
@@ -154,12 +157,9 @@ ssh ubuntu@ИСТОЧНИК 'sudo tar czf - -C /etc wireguard' \
 
 ## Клиенты Франкфурта
 
-- **Mac** — конфиг перегенерирует `~/update-vpn-routes.sh` (Endpoint и ключ сервера
-  зашиты в нём). Скрипт выходит молча, если `vpn-routes.txt` не менялся, поэтому после
-  правки Endpoint нужно сначала снести кеш: `rm /tmp/vpn-routes.cache`.
-  Сам конфиг лежит в `/etc/wireguard/wg0.conf` (не в `/opt/homebrew/etc/wireguard`).
-  До перехода на Virginia туннель поднимал при загрузке LaunchDaemon `com.wireguard.wg0` (`RunAtLoad`, без
-  `KeepAlive`), а LaunchAgent `com.vpn.update-routes` запускал скрипт в 12:00 и 23:00.
+- **Mac** — на диске сохранён только `/etc/wireguard/wg0.conf` для быстрого ручного переключения
+  через `sudo wg-vpn eu`. Старые задания автозапуска (`com.wireguard.wg0`, `com.vpn.update-routes`)
+  и скрипт `~/update-vpn-routes.sh` удалены; архивные конфиги друзей перенесены в `~/.config/wireguard/frankfurt-archive/` (`0700`/`0600`).
 - **iPhone / iPad владельца** — приватных ключей на сервере нет, Endpoint правится
   руками в приложении.
 - **Остальные пиры** (Shpakovskiy Maxim ×2, Danik, Anton ×2) — при смене Endpoint обновить его на каждом устройстве.
