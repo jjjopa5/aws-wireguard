@@ -3,3 +3,5 @@
 *.tfstate.backup
 *.tfvars
 !*.tfvars.example
+__pycache__/
+*.pyc
