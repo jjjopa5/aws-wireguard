@@ -62,6 +62,13 @@ sudo install -o root -g wheel -m 600 ~/.config/wireguard/virginia/virginia-full.
 - `10.9.0.3/32, fd00:9::3/128` — телефон владельца (full-туннель `0.0.0.0/0, ::/0`, профиль и QR в `~/.config/wireguard/virginia/`).
 - `10.9.0.4/32, fd00:9::4/128` — Mac (full-туннель `0.0.0.0/0, ::/0`, `DNS = 1.1.1.1`).
 
+## Пиры на резервном сервере Virginia (`100.25.78.161`)
+
+- `10.77.0.2/32, fd00:77::2/128` — Mac владельца (резервный full, `va-full.conf`).
+- `10.77.0.3/32, fd00:77::3/128` — Owner phone 2.
+- `10.77.0.4/32, fd00:77::4/128` — Maxim Mac (split, 107 маршрутов без `k8s-lab`, локальная копия в `~/.config/wireguard/virginia-full/maxim/maxim-va-split.conf`).
+- `10.77.0.5/32, fd00:77::5/128` — Maxim Mac (full, `0.0.0.0/0, ::/0`, `DNS = 1.1.1.1`, локальная копия в `~/.config/wireguard/virginia-full/maxim/maxim-va-full.conf`).
+
 ## Восстановление серверов Virginia
 
 Terraform создаёт EC2 и ставит WireGuard. Для первичной настройки нового сервера используй `virginia/setup-server.sh`:
