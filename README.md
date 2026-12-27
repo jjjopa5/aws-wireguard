@@ -26,10 +26,14 @@
 
 ## Управление на Mac
 
-### Автозапуск и автообновление маршрутов
+### Автозапуск и горячее обновление маршрутов (DNS-сторож)
 - При загрузке LaunchDaemon `com.wireguard.virginia` поднимает `/etc/wireguard/virginia.conf` (split на `23.23.214.1`).
-- В 12:00 и 23:00 LaunchDaemon `com.vpn.update-routes-virginia` запускает `/etc/wireguard/update-routes-virginia.py`, который скачивает `vpn-routes-virginia.txt` из `main`, валидирует CIDR и обновляет только `AllowedIPs`.
-- Если активен `full` или `reserve`, обновлятор обновляет `virginia.conf` на диске без разрыва текущей сессии.
+- LaunchDaemon `com.vpn.update-routes-virginia` запускает `/etc/wireguard/update-routes-virginia.py --fast-dns` каждые **10 минут** (`StartInterval = 600`), при загрузке и мгновенно при смене сети/пробуждении (`WatchPaths` на `/var/run/resolv.conf`):
+  - Резолвит `A` и `AAAA` (через системный DNS, DHCP `en0` и `1.1.1.1`) для `accounts.google.com`, `oauth2.googleapis.com`, `myaccount.google.com`, `one.google.com`, `antigravity.google`, `cloudcode-pa.googleapis.com`, `daily-cloudcode-pa.googleapis.com`, `generativelanguage.googleapis.com`.
+  - Хранит rolling-кэш увиденных `/32` и `/128` с TTL **7 дней** в `/etc/wireguard/virginia-dns-cache.json` (защита от Round-Robin DNS). Если все текущие IP уже покрыты — мгновенно завершается (`exit 0`).
+  - Полную синхронизацию базового `vpn-routes-virginia.txt` с GitHub выполняет раз в **4 часа** (кэшируя в `/etc/wireguard/virginia-base-routes.txt`) либо принудительно по `sudo wg-vpn sync`.
+  - **Без fail-open окна:** новые `/32` и `/128` докидываются **на горячую** в живой `utun*` (`wg set ... allowed-ips` + `route -n add`) без перезапуска `wg-quick down/up` и без потери пакетов.
+- Если активен `full` или `reserve`, обновлятор обновляет `virginia.conf` на диске без вмешательства в активный туннель.
 - Лог `/var/log/wireguard-virginia.log` ротируется нативным `newsyslog` (`/etc/newsyslog.d/wireguard-virginia.conf`, 512 KB, 5 bzip2-архивов).
 
 ### Переключение профилей (`wg-vpn`)

@@ -29,9 +29,13 @@
   (исходник `virginia/macos/wg-vpn`, работает из zsh и bash, не затрагивает корпоративный OpenVPN).
   Автостарт принадлежит основному `split`. Лог `/var/log/wireguard-virginia.log` ротируется через
   `/etc/newsyslog.d/wireguard-virginia.conf` (исходник `virginia/macos/newsyslog-wireguard-virginia.conf`).
-- Сохраняй `vpn-routes-virginia.txt` в корне ветки `main`. В 12:00 и 23:00 LaunchDaemon
-  `com.vpn.update-routes-virginia` читает raw-файл и обновляет системный AllowedIPs.
-  Скрипты и plist — в `virginia/macos/`.
+- Сохраняй `vpn-routes-virginia.txt` в корне ветки `main`. LaunchDaemon `com.vpn.update-routes-virginia`
+  запускает `update-routes-virginia.py --fast-dns` каждые 10 минут (`StartInterval = 600`), при старте
+  и мгновенно при смене сети/пробуждении (`WatchPaths` на `/var/run/resolv.conf`): резолвит A/AAAA критичных
+  доменов Google/Antigravity через системный DNS и `1.1.1.1`, хранит rolling-кэш `/32` и `/128` с TTL 7 дней
+  (`/etc/wireguard/virginia-dns-cache.json`), синхронизирует базовый список с GitHub раз в 4 часа (или вручную
+  через `sudo wg-vpn sync`) и применяет новые маршруты **на горячую** (`wg set` + `route add/delete` на живом
+  `utun*`) без `wg-quick down/up` и fail-open окна. Скрипты и plist — в `virginia/macos/`.
   Генератор `virginia/mac-profile.py` подготавливает клиентские профили (`--mode split|full`).
 - Телефон владельца подключается отдельным full-tunnel-пиром Virginia (`23.23.214.1`). Адреса пира —
   `10.9.0.3/32` и `fd00:9::3/128`. Приватный профиль и QR-код хранятся локально вне репозитория.
